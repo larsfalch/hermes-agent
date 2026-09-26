@@ -283,6 +283,13 @@ def _stub_external_worker_launch(scheduler, monkeypatch):
     return spawned, payloads, handoff, get
 
 
+@pytest.fixture(autouse=True)
+def _selected_external_worker_python(monkeypatch):
+    monkeypatch.setattr(
+        "cron.scheduler._external_worker_python", lambda _repo_root: "/selected/python"
+    )
+
+
 def test_scoped_wrapper_exit_without_user_bus_names_the_cause_and_invalidates_probe(
     tmp_path, monkeypatch
 ):
@@ -604,6 +611,8 @@ def test_launch_external_worker_pins_the_gateways_tree_on_pythonpath(
 
     assert scheduler._launch_external_cron_worker(job) is True
     repo_root = Path(scheduler.__file__).resolve().parent.parent
+
+    assert spawned[0][0][0] == "/selected/python"
     entries = spawned[0][1]["env"]["PYTHONPATH"].split(os.pathsep)
     assert entries[0] == str(repo_root)
     assert str(tmp_path / "user-libs") in entries

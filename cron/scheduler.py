@@ -3432,6 +3432,13 @@ def _wait_for_external_cron_worker(
                 pass
 
 
+def _external_worker_python(repo_root: Path) -> str:
+    """Return the selected dependency interpreter for an external worker."""
+    from pm.environments import project_python
+
+    return str(project_python(repo_root))
+
+
 def _launch_external_cron_worker(job: dict) -> bool:
     """Launch *job* outside the managed gateway process when required.
 
@@ -3448,8 +3455,15 @@ def _launch_external_cron_worker(job: dict) -> bool:
     ack_path = handoff_dir / f"{execution_id}.ready"
     # Captured so a worker that dies before its acknowledgement can name the cause (#112729).
     stderr_path = handoff_dir / f"{execution_id}.stderr"
+    # The gateway's managed runtime deliberately starts on the bare bundled
+    # interpreter and activates its selected dependency environment during
+    # `hermes_cli.main` bootstrap.  This worker starts `cron.scheduler`
+    # directly, so it must use that selected environment itself or third-party
+    # core dependencies (for example ruamel.yaml) are absent before the ack.
+    repo_root = Path(__file__).resolve().parent.parent
+
     command = [
-        sys.executable,
+        _external_worker_python(repo_root),
         "-m",
         "cron.scheduler",
         "--external-worker-file",
@@ -3539,7 +3553,6 @@ def _launch_external_cron_worker(job: dict) -> bool:
     # `-m cron.scheduler` has no hermes_cli.main bootstrap; pin this checkout explicitly
     # (PYTHONSAFEPATH / stale editable mapping, #112729). See cron/scheduler_worker_env.py.
     from cron.scheduler_worker_env import pin_hermes_tree_on_pythonpath
-    repo_root = Path(__file__).resolve().parent.parent
     worker_env = pin_hermes_tree_on_pythonpath(worker_env, repo_root)
     try:
         stderr_fd = os.open(stderr_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
