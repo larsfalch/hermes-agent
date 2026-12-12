@@ -56,7 +56,13 @@ export function browserLaunchProfileOrDefault(): string {
 export function hasBrowserHostBootstrap(): boolean {
   const win = window as Window & BrowserHostGlobals
 
-  return win.__HERMES_AUTH_REQUIRED__ === true || win.__HERMES_UI_SURFACE__ === 'webapp'
+  return win.__HERMES_AUTH_REQUIRED__ === true || isWebappSurface()
+}
+
+/** The server served this page as the Webapp surface (web_server_dashboard.py names it before the
+ *  renderer evaluates). Read at call time: the marker is a page fact, not a module constant. */
+export function isWebappSurface(): boolean {
+  return typeof window !== 'undefined' && (window as Window & BrowserHostGlobals).__HERMES_UI_SURFACE__ === 'webapp'
 }
 
 /** Renderer host, independent of the OS or the gateway's connection mode. */

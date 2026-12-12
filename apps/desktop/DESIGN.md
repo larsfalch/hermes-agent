@@ -1514,6 +1514,21 @@ says New) and the footnote. The bell carries a brand-ink dot while any listed it
 seen; opening the tray sees it, and the rows that were new say so until it closes or Mark all read.
 Community posts from the frames are not built.
 
+> **Fork branch note — quiet Webapp bell (operator-facing).**
+> - **Scope:** in the Browser Webapp only, successful routine result cards are suppressed from the
+>   tray and bell. Native Desktop is unchanged, and Routines still surface failures, items needing
+>   attention, and run history in both. The scheduler and delivery are untouched; this is
+>   presentation only.
+> - **Updates:** keep the stable release channel and this fork branch separate. A stock update or
+>   rebuild can replace the customised bundle; the published branch is a recovery point, not an
+>   automatic reapply mechanism.
+> - **Reapply:** review compatibility against the target release, then cherry-pick the quiet-bell
+>   commit into an isolated worktree at that release. Run
+>   `pnpm --dir apps/desktop exec vitest run src/app/discovery/tray-items.test.tsx src/app/routines`,
+>   then rebuild with `pnpm --dir apps/desktop build:webapp` before promoting the matched bundle.
+> - **Rollback:** restore the original matched Webapp bundle, or do a stock rebuild from the
+>   unmodified release source.
+
 The **usage-stats offer** (Figma 1335:32952, 1365:34379) is the redesign's place for classic's
 composer strip: a card at the foot of the chat sidebar (`usage-stats-card.tsx`, its own slot under
 the list on the sidebar's opaque fill, so no row hides under it or shows through), shown wherever the

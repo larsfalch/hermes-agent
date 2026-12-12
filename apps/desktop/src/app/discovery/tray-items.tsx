@@ -9,6 +9,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { X } from '@/lib/icons'
+import { isWebappSurface } from '@/lib/platform'
 import { $backendUpdateWait } from '@/store/backend-update-wait'
 import { $checkInReopenable, reopenCheckIn } from '@/store/check-in'
 import { $cronJobs } from '@/store/cron'
@@ -304,7 +305,11 @@ function UsageStatsCard({ close, dismiss, unseen }: TrayCardProps) {
 /** The newest routine run with a result to show (routine-model.ts): silent ticks never reach it. */
 const $routineResult = computed($cronJobs, jobs => latestRoutineResult(jobs))
 
-const $routineResultItem = computed($routineResult, result => (result ? { news: result.revision } : null))
+/** The Webapp bell stays quiet about routine results: the run history and the scheduler's own
+ *  delivery already carry them there. Native Desktop keeps the notice. */
+const $routineResultItem = computed($routineResult, result =>
+  result && !isWebappSurface() ? { news: result.revision } : null
+)
 
 /** A routine finished with a result: Open puts the person on that routine's page, where its run
  *  history holds the full output. Dismissing hides this run; the next one is news again. */
