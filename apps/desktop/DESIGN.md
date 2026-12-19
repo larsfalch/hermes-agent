@@ -1543,6 +1543,27 @@ says New) and the footnote. The bell carries a brand-ink dot while any listed it
 seen; opening the tray sees it, and the rows that were new say so until it closes or Mark all read.
 Community posts from the frames are not built.
 
+> **Fork branch note — quiet Webapp bell (operator-facing).**
+> - **Scope:** in the Browser Webapp only, successful routine result cards stay out of the tray and
+>   bell. Native Desktop is unchanged; Routines still show failures, items needing attention and run
+>   history everywhere. Scheduler and delivery are untouched: presentation only.
+> - **Not system notifications:** the bell is the in-app tray. Browser/OS notifications for the
+>   Webapp (served over Tailscale HTTPS so the browser allows them) are a separate, per-browser
+>   opt-in and are not affected by this change.
+> - **Updates:** a stock stable update or rebuild replaces the local renderer bundle and drops this
+>   customisation. There is no automatic reapply mechanism.
+> - **Branch:** the patch lives on a release-specific branch on the fork, never upstream; it is a
+>   recovery point, cut per target release.
+> - **Reapply:** in an isolated worktree at the target release, cherry-pick the quiet-bell commit
+>   (adapt hunks if needed), run
+>   `pnpm --dir apps/desktop exec vitest run src/app/discovery/tray-items.test.tsx src/app/routines`,
+>   then `pnpm --dir apps/desktop build:webapp`. Stage the candidate beside the live `dist-webapp`,
+>   and on supported GNU/Linux atomically exchange the two with `mv --exchange --no-copy -T`.
+>   Keep the old bundle and verify the new entry and main JavaScript over HTTP before asking the
+>   user to reload. No gateway restart or scheduler replay is needed.
+> - **Rollback:** exchange the saved old bundle back into place, or do a stock rebuild from the
+>   unmodified release source.
+
 The **usage-stats offer** (Figma 1335:32952, 1365:34379) is the redesign's place for classic's
 composer strip: a card at the foot of the chat sidebar (`usage-stats-card.tsx`, its own slot under
 the list on the sidebar's opaque fill, so no row hides under it or shows through), shown wherever the

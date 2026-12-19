@@ -147,6 +147,116 @@ describe('the routine result in the notifications tray', () => {
   })
 })
 
+type SurfaceWindow = Window & { __HERMES_UI_SURFACE__?: string }
+
+/** The Webapp page names its surface before the renderer evaluates (web_server_dashboard.py). */
+function asWebapp() {
+  ;(window as SurfaceWindow).__HERMES_UI_SURFACE__ = 'webapp'
+}
+
+function holdBackendUpdate() {
+  $backendUpdateApply.set({
+    applying: true,
+    command: null,
+    error: null,
+    log: [],
+    message: 'Waiting…',
+    percent: null,
+    stage: 'pull'
+  })
+  $backendUpdateWait.set({
+    actionId: 'tray-webapp',
+    activeWork: [{ kind: 'chat', session_id: 'local-1', title: 'Long task' }],
+    cancelError: null,
+    cancelling: false,
+    canCancel: true,
+    forcing: false,
+    owner: null,
+    ownerMode: null,
+    preflightError: null,
+    preflightInstallPending: false,
+    preflightLoading: false,
+    preflightOwner: null,
+    preflightOwnerMode: null,
+    preflightWork: [],
+    waitRemainingS: 900,
+    waitingForIdle: true
+  })
+}
+
+const listsRoutineResult = () => notificationTray.$listed.get().some(({ id }) => id === 'routine-result')
+
+describe('the Webapp bell stays quiet about scheduled-job successes', () => {
+  afterEach(() => {
+    delete (window as SurfaceWindow).__HERMES_UI_SURFACE__
+  })
+
+  it('keeps a successful routine run out of the browser Webapp tray and off the bell', () => {
+    asWebapp()
+    renderShell()
+
+    act(() => $cronJobs.set([job()]))
+
+    expect(listsRoutineResult()).toBe(false)
+    expect(bell().getAttribute('aria-description')).not.toBe(copy.tray.unseen)
+    fireEvent.click(bell())
+    expect(within(tray()).queryByText('Daily brief')).toBeNull()
+  })
+
+  it('still announces the same run in native desktop', () => {
+    renderShell()
+
+    act(() => $cronJobs.set([job()]))
+
+    expect(listsRoutineResult()).toBe(true)
+    expect(bell().getAttribute('aria-description')).toBe(copy.tray.unseen)
+  })
+
+  it('leaves the run history and its delivery record untouched in the Webapp', () => {
+    asWebapp()
+    renderShell()
+    const delivered = job({
+      latest_execution: { delivery_outcome: 'delivered', id: 'exec-telegram', status: 'completed' }
+    })
+
+    act(() => $cronJobs.set([delivered]))
+
+    // The bell is a renderer view: the routine record (Routines page history, and the
+    // Telegram/mobile delivery the scheduler already made) is the backend's and stays as it was.
+    expect($cronJobs.get()).toEqual([delivered])
+    expect(listsRoutineResult()).toBe(false)
+  })
+
+  it('keeps a failed delivery out of the tray on both surfaces (the Routines dot owns it)', () => {
+    const failed = job({
+      last_delivery_error: 'chat not found',
+      last_status: 'delivery_failed',
+      latest_execution: { delivery_outcome: 'failed', id: 'exec-undelivered', status: 'completed' }
+    })
+
+    asWebapp()
+    renderShell()
+    act(() => $cronJobs.set([failed]))
+    expect(listsRoutineResult()).toBe(false)
+    expect($cronJobs.get()[0]?.last_status).toBe('delivery_failed')
+  })
+
+  it('keeps every other tray notice in the Webapp', () => {
+    asWebapp()
+    renderShell()
+
+    act(() => {
+      $cronJobs.set([job()])
+      holdBackendUpdate()
+    })
+
+    expect(bell().getAttribute('aria-description')).toBe(copy.tray.unseen)
+    fireEvent.click(bell())
+    expect(within(tray()).getByText('Waiting for active work to finish')).toBeTruthy()
+    expect(within(tray()).queryByText('Daily brief')).toBeNull()
+  })
+})
+
 describe('backend update waiting card in the notifications tray', () => {
   it('surfaces a backgrounded waiting backend update and reopens the overlay on click', () => {
     renderShell()
